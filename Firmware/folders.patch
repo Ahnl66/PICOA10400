@@ -1,0 +1,118 @@
+--- a/PicoA10400/PicoA10400.ino
++++ b/PicoA10400/PicoA10400.ino
+@@ -252,7 +252,7 @@
+ char filelist[85*48]; // 85 name of 48 chars max lenght
+ uint8_t ram_table[32*1024];
+ char path[128];
+- char filetoopen[50];
++ char filetoopen[sizeof(path) + 48];
+  
+ char menu_ram[1024];	// < NUM_DIR_ITEMS * 12 (85 max)
+ char isfor7800=0;
+@@ -675,7 +675,13 @@
+ // spurious reads until it has started the cartridge in 2600 mode.
+ //Serial.println("menu");
+ bool comms_enabled = false;
+-const uint8_t *activeRow = rom_table + rasterBase;
++unsigned menuBank = 0;
++const MenuPage *page = pageAt(rom_table, menuBank);
++const uint8_t *activeRow = page->rows[87];
++const uint8_t *scroll = nullptr;
++unsigned item = 0;
++uint16_t pairOffset[rowBytes];
++for (unsigned i = 0; i < rowBytes; ++i) pairOffset[i] = 48*(i/6) + 2*(i%6);
+ 
+ newgame=0; // poi rimetti 1
+ //exit_cartridge(0,0);
+@@ -697,11 +703,27 @@
+             if (addr==CART_CMD_START_CART) newgame=1; //goto ballout;
+         } else if ((addrc >= 0x1800) && (addrc < 0x1C00)) {
+ 				    	gpio_put_masked(DATA_PIN_MASK,menu_ram[addr&0x3FF]<<D0_PIN);
+-          } else if (addrc >= 0x1720 && addrc < 0x1720 + menuCapacity) {
+-                    activeRow = rom_table + rasterBase + (addrc - 0x1720) * rowBytes;
++          } else if (addrc >= 0x1780 && addrc < 0x1780 + rowBytes) {
++                    unsigned pos = addrc - 0x1780;
++                    uint8_t pixels = scroll ? scroll[pairOffset[pos]] : activeRow[pos];
++                    gpio_put_masked(DATA_PIN_MASK, pixels << D0_PIN);
++                } else if (addrc >= 0x1720 && addrc < 0x1720 + 88) {
++                    item = addrc - 0x1720;
++                    activeRow = page->rows[item];
++                    scroll = nullptr;
+                     gpio_put_masked(DATA_PIN_MASK, 0);
+-                } else if (addrc >= 0x1780 && addrc < 0x1780 + rowBytes) {
+-                    gpio_put_masked(DATA_PIN_MASK, activeRow[addrc - 0x1780] << D0_PIN);
++                } else if (addrc >= 0x1c00 && addrc < 0x1c00 + menuCapacity) {
++                    gpio_put_masked(DATA_PIN_MASK, page->info[addrc-0x1c00] << D0_PIN);
++                } else if (addrc == 0x1d80) {
++                    menuBank = __atomic_load_n(&publishedBank, __ATOMIC_ACQUIRE);
++                    page = pageAt(rom_table, menuBank);
++                    gpio_put_masked(DATA_PIN_MASK, (page->count | (menuBank << 7)) << D0_PIN);
++                } else if (addrc > 0x1d00 && addrc <= 0x1d23) {
++                    unsigned offset = addrc - 0x1d00;
++                    if (item < page->count && offset <= (page->info[item] & 127)) {
++                        scroll = page->pairs[item] + offset;
++                    }
++                    gpio_put_masked(DATA_PIN_MASK, 0);
+                 } else if ((addr & 0x1FF0) == CART_STATUS_BYTES) {
+ 					gpio_put_masked(DATA_PIN_MASK,menu_status[addr&0x0F]<<D0_PIN);
+ 				} else {
+@@ -2052,7 +2074,7 @@
+ 
+   Serial.print("FTO:");Serial.println(filetoopen);
+   
+-  if (checkDirUp(filetoopen)) {
++  if (numfile == 0 && !strncmp(filetoadd, ".. ", 3)) {
+     DirUp();
+     Serial.print("DirUp:");Serial.println(path);
+     root.close();
+@@ -2066,8 +2088,11 @@
+   
+   if (file.isDir()) {
+     //Serial.println("is dir");
+-    memset(path,0,sizeof(path));
+-    memcpy(path,filetoopen,sizeof(filetoopen));
++    if (strlen(filetoopen) + 2 > sizeof(path)) {
++      file.close();
++      return;
++    }
++    strcpy(path, filetoopen);
+     file.close();
+     Serial.print("old path:");root.printName(&Serial);
+     root.close();
+@@ -2162,7 +2187,8 @@
+       
+       while (contfile < menuCapacity && file.openNext(&root, O_RDONLY)) {
+       memset(filename,32,sizeof(filename));
+-      file.getName(filename, 48);
++      file.getName8(filename, sizeof(filename));
++      filename[47] = 0;
+       
+       //Serial.println(filename);
+  
+@@ -2203,7 +2229,7 @@
+       }
+       //Serial.print("stop byte a:");Serial.println(contfile);
+       menu_ram[contfile * 12] = 0;
+-      prepareRasters(rom_table, menu_ram, contfile);
++      publishMenu(rom_table, filelist, menu_ram, contfile);
+      
+       Serial.print("tot file:");Serial.println(contfile-1);
+      
+@@ -2308,13 +2334,15 @@
+       retaddr=0;
+       AtariMenu(1);
+       menuletto=1;
++      continue;
+     } else if (menuletto) {
+       gamechoosen = retaddr-CART_CMD_SEL_ITEM_n;
+       Serial.print("Selected:");Serial.println(gamechoosen);
+       AtariMenu(2);
+       if (newgame==0){
+-          AtariMenu(1);     
+-          delay(280);
++          retaddr=0;
++          AtariMenu(1);
++          continue;
+       }
+          retaddr=0;
+       //delay(100);

@@ -1,0 +1,53 @@
+diff --git a/PicoA10400/PicoA10400.ino b/PicoA10400/PicoA10400.ino
+index b1e2f7a..ae7a5fc 100644
+--- a/PicoA10400/PicoA10400.ino
++++ b/PicoA10400/PicoA10400.ino
+@@ -17,6 +17,7 @@
+ #include "hardware/sync.h"
+ #include "string.h"
+ #include "rom.h"
++#include "menu_raster.h"
+ //#include "menu7800.h"
+ 
+ // include for Flash files
+@@ -674,6 +675,7 @@ void __time_critical_func(setup1()) {   //HandleBUS()
+ // spurious reads until it has started the cartridge in 2600 mode.
+ //Serial.println("menu");
+ bool comms_enabled = false;
++const uint8_t *activeRow = rom_table + rasterBase;
+ 
+ newgame=0; // poi rimetti 1
+ //exit_cartridge(0,0);
+@@ -695,7 +697,12 @@ start:
+             if (addr==CART_CMD_START_CART) newgame=1; //goto ballout;
+         } else if ((addrc >= 0x1800) && (addrc < 0x1C00)) {
+ 				    	gpio_put_masked(DATA_PIN_MASK,menu_ram[addr&0x3FF]<<D0_PIN);
+-          } else if ((addr & 0x1FF0) == CART_STATUS_BYTES) {
++          } else if (addrc >= 0x1720 && addrc < 0x1720 + menuCapacity) {
++                    activeRow = rom_table + rasterBase + (addrc - 0x1720) * rowBytes;
++                    gpio_put_masked(DATA_PIN_MASK, 0);
++                } else if (addrc >= 0x1780 && addrc < 0x1780 + rowBytes) {
++                    gpio_put_masked(DATA_PIN_MASK, activeRow[addrc - 0x1780] << D0_PIN);
++                } else if ((addr & 0x1FF0) == CART_STATUS_BYTES) {
+ 					gpio_put_masked(DATA_PIN_MASK,menu_status[addr&0x0F]<<D0_PIN);
+ 				} else {
+       		gpio_put_masked(DATA_PIN_MASK,rom_table[addr&0xFFF]<<D0_PIN);	
+@@ -2153,7 +2160,7 @@ void AtariMenu(int tipo) { // 1=start,2=next page, 3=prev page, 4=dir up
+         contfile++;
+       }
+       
+-      while (file.openNext(&root, O_RDONLY) ) {
++      while (contfile < menuCapacity && file.openNext(&root, O_RDONLY)) {
+       memset(filename,32,sizeof(filename));
+       file.getName(filename, 48);
+       
+@@ -2195,7 +2202,8 @@ void AtariMenu(int tipo) { // 1=start,2=next page, 3=prev page, 4=dir up
+       file.close();
+       }
+       //Serial.print("stop byte a:");Serial.println(contfile);
+-      menu_ram[(contfile)*12]=0;
++      menu_ram[contfile * 12] = 0;
++      prepareRasters(rom_table, menu_ram, contfile);
+      
+       Serial.print("tot file:");Serial.println(contfile-1);
+      

@@ -1,0 +1,4 @@
+/Build/
+*.lst
+.DS_Store
+__pycache__/
