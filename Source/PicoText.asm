@@ -13,7 +13,15 @@ Previous = $ae
 Offset = $af
 Pause = $b0
 LastOffset = $b1
-        ins 'pal-base.bin',0,$e4
+RowsPerPage = 8
+        ; Replace the page stride in the original joystick routines.
+        ins 'pal-base.bin',0,$91
+        cmp #RowsPerPage
+        ins 'pal-base.bin',$93,3
+        sbc #RowsPerPage
+        ins 'pal-base.bin',$98,$10
+        adc #RowsPerPage
+        ins 'pal-base.bin',$aa,$3a
         jsr Refresh
         ins 'pal-base.bin',$e7,6
         lda #3
@@ -25,7 +33,10 @@ LastOffset = $b1
         lda #64
         ldx #1
         jsr $f300
-        ins 'pal-base.bin',$101,$30
+        ; Keep the original entry address and calculate the first visible item.
+        lda Current
+        and #$f8
+        sta Top
         jsr AdvanceScroll
         jmp Screen
         .ds $f22d-*
@@ -33,7 +44,7 @@ LastOffset = $b1
 Screen
         bit $0285
         bpl Screen
-        .rept 6
+        .rept 8
         sta WSYNC
         .endr
         sta WSYNC
@@ -81,7 +92,7 @@ Show
         sta $8a
         inc $a9
         lda $a9
-        cmp #9
+        cmp #RowsPerPage
         bne NextName
         lda #86
         ldx #$0e
@@ -122,6 +133,8 @@ Ready
         jsr Draw8
         jsr Draw9
         jsr Draw10
+        jsr Draw11
+        jsr Draw12
         sta WSYNC
         lda #0
         sta GRP0
@@ -272,5 +285,9 @@ Draw9
         Raster 54
 Draw10
         Raster 60
+Draw11
+        Raster 66
+Draw12
+        Raster 72
         .ds $f800-*
         ins 'pal-base.bin',$800,$800

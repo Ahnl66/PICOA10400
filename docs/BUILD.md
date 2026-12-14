@@ -32,5 +32,5 @@ The environment variable `MADS` also accepts an executable path. The build looks
 
 - **Revision mismatch or patch failure** — Use a fresh cache, for example `python3 build.py --cache ~/.cache/picoa10400-clean`. Check that Git preserved the patch line endings.
 - **Unknown board options** — Check that `arduino-cli core list` shows `rp2040:rp2040` version 5.6.0.
-- **Low memory warning** — The reference build uses 240,764 bytes of global RAM (91%), leaving 21,380 bytes. Test large folders and game loading after increasing any buffer size.
+- **Low memory warning** — The reference build uses 240,780 bytes of global RAM (91%), leaving 21,364 bytes. Test large folders and game loading after increasing any buffer size.
 - **No boot drive** — Check the USB data cable and repeat the BOOTSEL sequence with the cartridge removed from the console.

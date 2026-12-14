@@ -20,7 +20,7 @@
 +const uint8_t *scroll = nullptr;
 +unsigned item = 0;
 +uint16_t pairOffset[rowBytes];
-+for (unsigned i = 0; i < rowBytes; ++i) pairOffset[i] = 48*(i/6) + 2*(i%6);
++for (unsigned i = 0; i < rowBytes; ++i) pairOffset[i] = 58*(i/6) + 2*(i%6);
  
  newgame=0; // poi rimetti 1
  //exit_cartridge(0,0);
@@ -47,7 +47,7 @@
 +                    menuBank = __atomic_load_n(&publishedBank, __ATOMIC_ACQUIRE);
 +                    page = pageAt(rom_table, menuBank);
 +                    gpio_put_masked(DATA_PIN_MASK, (page->count | (menuBank << 7)) << D0_PIN);
-+                } else if (addrc > 0x1d00 && addrc <= 0x1d23) {
++                } else if (addrc > 0x1d00 && addrc <= 0x1d2f) {
 +                    unsigned offset = addrc - 0x1d00;
 +                    if (item < page->count && offset <= (page->info[item] & 127)) {
 +                        scroll = page->pairs[item] + offset;

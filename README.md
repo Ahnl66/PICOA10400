@@ -2,13 +2,17 @@
 
 Firmware for Andrea Ottaviani’s [PicoA10400 multicart](https://github.com/aotta/PicoA10400), with a custom **Atari 2600 PAL** menu for the RP2040 board. The cartridge also supports the Atari 7800. This project focuses on the 2600 menu. The 7800 path has not been tested here.
 
+[Download the latest firmware](https://github.com/Ahnl66/PICOA10400/releases/latest) or [build it locally](#build).
+
 ## Menu
 
-- Nine entries per page with a green selection bar.
+![PAL menu with eight filenames in the emulator](docs/menu-v0.0.5.png)
+
+- Eight entries per page with a green selection bar.
 - The same text pixels are drawn every frame to avoid alternating-letter flicker.
-- Proportional lettering makes room for longer names. Only the selected name scrolls, after a pause of about 1.2 seconds.
+- The 13-scanline font uses thicker horizontal strokes and wider letters where needed. Only the selected name scrolls, after a pause of about 1.2 seconds.
 - The current directory stays on screen while the Pico prepares the next one.
-- The title reads **PICO A10400** and the status bar reads **V.0.3 AHNL66**.
+- The title reads **PICO A10400** and the status bar reads **V.0.5 AHNL66**.
 
 Move the joystick up or down to select an entry. Press Fire to open a folder or start a game. Select `..` to go up one level.
 
